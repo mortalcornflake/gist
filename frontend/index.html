@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="screen-orientation" content="landscape">
+    <title>Gist</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Setup screen (portrait - shown first) -->
+        <div id="setup-screen">
+            <div class="setup-content">
+                <h1 class="logo">Gist</h1>
+                <p class="tagline">AI interpreter — get the gist</p>
+
+                <div class="setup-form">
+                    <div class="form-group">
+                        <label for="target-lang">Their language</label>
+                        <select id="target-lang">
+                            <option value="vietnamese">Vietnamese</option>
+                            <option value="thai">Thai</option>
+                            <option value="lao">Lao</option>
+                            <option value="khmer">Khmer</option>
+                            <option value="burmese">Burmese</option>
+                            <option value="bahasa">Bahasa (Malay/Indonesian)</option>
+                            <option value="mandarin">Mandarin</option>
+                            <option value="japanese">Japanese</option>
+                            <option value="korean">Korean</option>
+                            <option value="auto">Auto-detect</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="session-label">Session label <span class="optional">(optional)</span></label>
+                        <input type="text" id="session-label" placeholder="e.g. Pharmacy in Hanoi">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="context-note">Quick note to your interpreter <span class="optional">(optional)</span></label>
+                        <textarea id="context-note" rows="3" placeholder="e.g. I'm buying cold medicine at a pharmacy. I need something for a sore throat and runny nose."></textarea>
+                    </div>
+
+                    <button id="btn-start" class="start-btn">Start interpreting</button>
+                </div>
+
+                <button id="btn-resume" class="resume-btn hidden">Resume previous session</button>
+            </div>
+        </div>
+
+        <!-- Interpreter screen (landscape - shown during conversation) -->
+        <div id="interpreter-screen" class="hidden">
+            <!-- Status bar across top -->
+            <div id="status-bar" class="status-bar hidden">
+                <span id="status-text"></span>
+            </div>
+
+            <div class="split-view">
+                <!-- LEFT: English side (Aaron's interpreter view) -->
+                <div class="panel-left">
+                    <div class="panel-header">
+                        <span class="panel-title">You</span>
+                        <span class="panel-lang">English</span>
+                    </div>
+
+                    <div class="chat-area" id="chat-left">
+                        <div class="empty-hint">Press and hold to speak</div>
+                    </div>
+
+                    <!-- Context input (interpreter mode) -->
+                    <div class="context-bar">
+                        <input type="text" id="context-input" placeholder="Note to interpreter..." class="context-input">
+                        <button id="btn-send-context" class="context-send">↑</button>
+                    </div>
+
+                    <button id="btn-mic-left" class="mic-btn mic-you" data-speaker="speaker_a">
+                        <span class="mic-icon">🎤</span>
+                        <span class="mic-label">HOLD TO SPEAK</span>
+                    </button>
+                </div>
+
+                <!-- Divider -->
+                <div class="divider"></div>
+
+                <!-- RIGHT: Other language side (Google Translate style) -->
+                <div class="panel-right">
+                    <div class="panel-header">
+                        <span class="panel-title">Them</span>
+                        <span class="panel-lang" id="other-lang-label">Vietnamese</span>
+                    </div>
+
+                    <div class="chat-area" id="chat-right">
+                        <div class="empty-hint">Nhấn và giữ để nói</div>
+                    </div>
+
+                    <button id="btn-mic-right" class="mic-btn mic-them" data-speaker="speaker_b">
+                        <span class="mic-icon">🎤</span>
+                        <span class="mic-label">HOLD TO SPEAK</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Top-right menu -->
+            <button id="btn-menu" class="menu-btn">⋮</button>
+            <div id="menu-panel" class="menu-panel hidden">
+                <button id="btn-new-session-menu">New session</button>
+                <button id="btn-add-context-menu">Add context note</button>
+                <button id="btn-back-setup">Back to setup</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
