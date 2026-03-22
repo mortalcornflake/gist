@@ -1,18 +1,29 @@
 """Core interpreter logic — Groq Whisper transcription + Gemini translation."""
 
+import asyncio
 import json
+import logging
 import os
+import re
 from typing import Optional
 
 import httpx
 from google import genai
 
+logger = logging.getLogger(__name__)
+
 GROQ_API_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 WHISPER_MODEL = "whisper-large-v3"
 GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_TIMEOUT = 30  # seconds
+
+VALID_LANGUAGES = {
+    "vietnamese", "thai", "lao", "khmer", "burmese", "bahasa",
+    "mandarin", "japanese", "korean", "auto",
+}
 
 
-async def transcribe_audio(audio_bytes: bytes, filename: str = "audio.webm") -> dict:
+async def transcribe_audio(audio_bytes: bytes, filename: str = "audio.webm", content_type: str = "audio/webm") -> dict:
     """Transcribe audio via Groq Whisper API.
 
     Returns: {"text": str, "language": str}
@@ -25,7 +36,7 @@ async def transcribe_audio(audio_bytes: bytes, filename: str = "audio.webm") -> 
         resp = await client.post(
             GROQ_API_URL,
             headers={"Authorization": f"Bearer {groq_key}"},
-            files={"file": (filename, audio_bytes, "audio/webm")},
+            files={"file": (filename, audio_bytes, content_type)},
             data={"model": WHISPER_MODEL, "response_format": "verbose_json"},
             timeout=30.0,
         )
@@ -104,6 +115,48 @@ Guidelines:
 - If the English speaker provided context notes, use them to improve your interpretation"""
 
 
+def _parse_llm_json(response_text: str) -> dict:
+    """Parse JSON from LLM response, handling markdown wrapping and edge cases."""
+    if not response_text:
+        raise RuntimeError("LLM returned empty response — may have been blocked by safety filters")
+
+    text = response_text.strip()
+
+    # Strip markdown code fences (handles ```json, ```, etc.)
+    text = re.sub(r'^```(?:json)?\s*\n?', '', text)
+    text = re.sub(r'\n?```\s*$', '', text)
+    text = text.strip()
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        # Try to extract JSON object from surrounding text
+        match = re.search(r'\{.*\}', text, re.DOTALL)
+        if match:
+            try:
+                return json.loads(match.group())
+            except json.JSONDecodeError:
+                pass
+        raise RuntimeError(f"Could not parse LLM response as JSON: {text[:200]}")
+
+
+async def _call_gemini(client, model: str, contents, config) -> str:
+    """Call Gemini with timeout, running sync SDK in thread pool."""
+    def _sync_call():
+        return client.models.generate_content(
+            model=model, contents=contents, config=config
+        )
+
+    response = await asyncio.wait_for(
+        asyncio.to_thread(_sync_call),
+        timeout=GEMINI_TIMEOUT,
+    )
+
+    if not response.text:
+        raise RuntimeError("Gemini returned empty response — may have been blocked by safety filters")
+    return response.text
+
+
 async def translate(
     transcript: str,
     detected_language: str,
@@ -127,8 +180,8 @@ async def translate(
 
     client = genai.Client(api_key=api_key)
 
-    response = client.models.generate_content(
-        model=GEMINI_MODEL,
+    response_text = await _call_gemini(
+        client, GEMINI_MODEL,
         contents=prompt,
         config=genai.types.GenerateContentConfig(
             temperature=0.3,
@@ -136,14 +189,7 @@ async def translate(
         ),
     )
 
-    response_text = response.text.strip()
-
-    # Parse JSON response — handle potential markdown wrapping
-    if response_text.startswith("```"):
-        lines = response_text.split("\n")
-        response_text = "\n".join(lines[1:-1])
-
-    result = json.loads(response_text)
+    result = _parse_llm_json(response_text)
     return {
         "literal_translation": result.get("literal_translation", ""),
         "interpreted_translation": result.get("interpreted_translation", ""),

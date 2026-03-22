@@ -6,116 +6,199 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#0f172a">
-    <meta name="screen-orientation" content="landscape">
     <title>Gist</title>
-    <link rel="manifest" href="/manifest.json">
+    <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
-    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="style.css?v=__BUILD_VERSION__">
 </head>
 <body>
     <div id="app">
-        <!-- Setup screen (portrait - shown first) -->
-        <div id="setup-screen">
-            <div class="setup-content">
-                <h1 class="logo">Gist</h1>
-                <p class="tagline">AI interpreter — get the gist</p>
-
-                <div class="setup-form">
-                    <div class="form-group">
-                        <label for="target-lang">Their language</label>
-                        <select id="target-lang">
-                            <option value="vietnamese">Vietnamese</option>
-                            <option value="thai">Thai</option>
-                            <option value="lao">Lao</option>
-                            <option value="khmer">Khmer</option>
-                            <option value="burmese">Burmese</option>
-                            <option value="bahasa">Bahasa (Malay/Indonesian)</option>
-                            <option value="mandarin">Mandarin</option>
-                            <option value="japanese">Japanese</option>
-                            <option value="korean">Korean</option>
-                            <option value="auto">Auto-detect</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="session-label">Session label <span class="optional">(optional)</span></label>
-                        <input type="text" id="session-label" placeholder="e.g. Pharmacy in Hanoi">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="context-note">Quick note to your interpreter <span class="optional">(optional)</span></label>
-                        <textarea id="context-note" rows="3" placeholder="e.g. I'm buying cold medicine at a pharmacy. I need something for a sore throat and runny nose."></textarea>
-                    </div>
-
-                    <button id="btn-start" class="start-btn">Start interpreting</button>
-                </div>
-
-                <button id="btn-resume" class="resume-btn hidden">Resume previous session</button>
+        <!-- Main interpreter screen — no setup, jump straight in -->
+        <div id="main-screen">
+            <!-- Top bar: conversations (left) + title + new conversation (right) -->
+            <div class="top-bar">
+                <button id="btn-conversations" class="top-btn" title="Conversations">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
+                <span class="top-title">Gist</span>
+                <button id="btn-new-conversation" class="top-btn" title="New conversation">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </button>
             </div>
-        </div>
 
-        <!-- Interpreter screen (landscape - shown during conversation) -->
-        <div id="interpreter-screen" class="hidden">
-            <!-- Status bar across top -->
+            <!-- Context area (top third) -->
+            <div class="context-area">
+                <textarea id="context-input" placeholder="Context or instructions for the interpreter...&#10;e.g. I'm at a pharmacy buying cold medicine"></textarea>
+                <div class="context-actions">
+                    <button id="btn-voice-context" class="context-mic-btn" title="Speak context">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                    </button>
+                    <button id="btn-send-context" class="context-send-btn" title="Send context">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Status bar -->
             <div id="status-bar" class="status-bar hidden">
                 <span id="status-text"></span>
             </div>
 
-            <div class="split-view">
-                <!-- LEFT: English side (Aaron's interpreter view) -->
-                <div class="panel-left">
-                    <div class="panel-header">
-                        <span class="panel-title">You</span>
-                        <span class="panel-lang">English</span>
+            <!-- Language panels (bottom two thirds, split in half) -->
+            <div class="panels">
+                <!-- LEFT: Target language (them) -->
+                <div class="panel panel-them">
+                    <div class="panel-header panel-header-tap" id="btn-lang-picker">
+                        <span class="panel-flag" id="flag-them">🇻🇳</span>
+                        <span class="panel-lang" id="label-them">Tiếng Việt</span>
+                        <svg class="lang-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
-
-                    <div class="chat-area" id="chat-left">
-                        <div class="empty-hint">Press and hold to speak</div>
+                    <div class="chat-area" id="chat-them">
+                        <div class="empty-hint">Nhấn mic để nói</div>
                     </div>
-
-                    <!-- Context input (interpreter mode) -->
-                    <div class="context-bar">
-                        <input type="text" id="context-input" placeholder="Note to interpreter..." class="context-input">
-                        <button id="btn-send-context" class="context-send">↑</button>
-                    </div>
-
-                    <button id="btn-mic-left" class="mic-btn mic-you" data-speaker="speaker_a">
-                        <span class="mic-icon">🎤</span>
-                        <span class="mic-label">HOLD TO SPEAK</span>
+                    <button id="btn-mic-them" class="mic-btn mic-them" data-speaker="speaker_b">
+                        <svg class="mic-icon-svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                        <span class="mic-label">TAP TO SPEAK</span>
                     </button>
                 </div>
 
                 <!-- Divider -->
                 <div class="divider"></div>
 
-                <!-- RIGHT: Other language side (Google Translate style) -->
-                <div class="panel-right">
+                <!-- RIGHT: English (you) -->
+                <div class="panel panel-you">
                     <div class="panel-header">
-                        <span class="panel-title">Them</span>
-                        <span class="panel-lang" id="other-lang-label">Vietnamese</span>
+                        <span class="panel-lang">English</span>
+                        <span class="panel-flag">🇦🇺</span>
                     </div>
-
-                    <div class="chat-area" id="chat-right">
-                        <div class="empty-hint">Nhấn và giữ để nói</div>
+                    <div class="chat-area" id="chat-en">
+                        <div class="empty-hint">Tap mic to speak</div>
                     </div>
-
-                    <button id="btn-mic-right" class="mic-btn mic-them" data-speaker="speaker_b">
-                        <span class="mic-icon">🎤</span>
-                        <span class="mic-label">HOLD TO SPEAK</span>
+                    <button id="btn-mic-en" class="mic-btn mic-you" data-speaker="speaker_a">
+                        <svg class="mic-icon-svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                        <span class="mic-label">TAP TO SPEAK</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Top-right menu -->
-            <button id="btn-menu" class="menu-btn">⋮</button>
-            <div id="menu-panel" class="menu-panel hidden">
-                <button id="btn-new-session-menu">New session</button>
-                <button id="btn-add-context-menu">Add context note</button>
-                <button id="btn-back-setup">Back to setup</button>
+            <!-- Language picker overlay -->
+            <div id="lang-picker-overlay" class="overlay hidden">
+                <div id="lang-picker-sheet" class="lang-picker-sheet">
+                    <div class="lang-picker-title">Choose language</div>
+                    <div id="lang-picker-list" class="lang-picker-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Conversations sidebar (slides in from left) -->
+        <div id="conversations-overlay" class="overlay hidden">
+            <div id="conversations-panel" class="side-panel">
+                <div class="side-panel-header">
+                    <span>Conversations</span>
+                    <button id="btn-close-conversations" class="top-btn">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+                <div id="conversations-list" class="conversations-list">
+                    <div class="empty-hint">No conversations yet</div>
+                </div>
+                <div class="side-panel-footer">
+                    <button id="btn-settings" class="settings-link">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        <span>Settings</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- WTP Survey overlay -->
+        <div id="wtp-overlay" class="overlay hidden">
+            <div class="wtp-sheet">
+                <button id="btn-close-wtp" class="wtp-close">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+                <div class="wtp-emoji">💬</div>
+                <div class="wtp-title">Quick question</div>
+                <div class="wtp-question">Would you pay $4.99/mo to keep using Gist?</div>
+                <div class="wtp-options">
+                    <button class="wtp-btn wtp-yes" data-answer="yes">Yes, definitely</button>
+                    <button class="wtp-btn wtp-maybe" data-answer="maybe">Maybe</button>
+                    <button class="wtp-btn wtp-no" data-answer="no">No</button>
+                </div>
+                <div class="wtp-note">Your feedback shapes what we build next</div>
+            </div>
+        </div>
+
+        <!-- Settings panel (slides in from right) -->
+        <div id="settings-overlay" class="overlay hidden">
+            <div id="settings-panel" class="settings-panel">
+                <div class="settings-header">
+                    <button id="btn-close-settings" class="top-btn">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                    <span>Settings</span>
+                    <div style="width:36px"></div>
+                </div>
+                <div class="settings-list">
+                    <div class="settings-section-title">Interpreter</div>
+
+                    <button class="settings-item" id="setting-default-lang">
+                        <div class="settings-item-left">
+                            <div class="settings-item-label">Default Language</div>
+                            <div class="settings-item-desc">Language for the other speaker</div>
+                        </div>
+                        <div class="settings-item-value" id="setting-lang-value">🇻🇳 Vietnamese</div>
+                    </button>
+
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <div class="settings-item-label">Cultural Notes</div>
+                            <div class="settings-item-desc">Show cultural context for translations</div>
+                        </div>
+                        <label class="toggle">
+                            <input type="checkbox" id="setting-cultural-notes" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <div class="settings-item-label">Interpreted Translation</div>
+                            <div class="settings-item-desc">Show natural meaning beyond literal</div>
+                        </div>
+                        <label class="toggle">
+                            <input type="checkbox" id="setting-interpreted" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="settings-section-title">Privacy</div>
+
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <div class="settings-item-label">Location Sharing</div>
+                            <div class="settings-item-desc">Attach GPS coordinates to sessions</div>
+                        </div>
+                        <label class="toggle">
+                            <input type="checkbox" id="setting-location" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="settings-section-title">About</div>
+
+                    <div class="settings-about">
+                        <div class="settings-about-name">Gist</div>
+                        <div class="settings-about-tagline">The local friend you wish you had</div>
+                        <div class="settings-about-version" id="settings-version"></div>
+                        <div class="settings-about-credit">Modicum Studio</div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <script src="/app.js"></script>
+    <script src="analytics.js?v=__BUILD_VERSION__"></script>
+    <script src="app.js?v=__BUILD_VERSION__"></script>
 </body>
 </html>

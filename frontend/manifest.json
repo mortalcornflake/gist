@@ -2,7 +2,7 @@
   "name": "Gist — AI Interpreter",
   "short_name": "Gist",
   "description": "AI-powered real-time conversation interpreter",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0f172a",

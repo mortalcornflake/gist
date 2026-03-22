@@ -31,7 +31,8 @@ class Utterance(BaseModel):
     literal_translation: str
     interpreted_translation: str
     cultural_notes: Optional[str] = None
-    audio_filename: str
+    audio_filename: Optional[str] = None
+    image_filename: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
 

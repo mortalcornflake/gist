@@ -1,6 +1,7 @@
 """Storage layer for Gist sessions — audio files + structured JSON."""
 
 import json
+import re
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional
@@ -10,9 +11,17 @@ from models import Utterance, SessionSummary, SessionDetail
 AWST = timezone(timedelta(hours=8))
 DATA_DIR = Path(__file__).parent.parent / "data"
 
+# Session IDs must be alphanumeric with hyphens, underscores, dots
+_SAFE_SESSION_ID = re.compile(r'^[\w\-\.]+$')
+
 
 def _session_dir(session_id: str) -> Path:
+    if not _SAFE_SESSION_ID.match(session_id) or '..' in session_id:
+        raise ValueError(f"Invalid session_id: {session_id}")
     d = DATA_DIR / "sessions" / session_id
+    resolved = d.resolve()
+    if not str(resolved).startswith(str((DATA_DIR / "sessions").resolve())):
+        raise ValueError("Path traversal detected")
     d.mkdir(parents=True, exist_ok=True)
     (d / "audio").mkdir(exist_ok=True)
     return d
@@ -171,7 +180,8 @@ def get_session(session_id: str) -> Optional[SessionDetail]:
             literal_translation=u["literal_translation"],
             interpreted_translation=u["interpreted_translation"],
             cultural_notes=u.get("cultural_notes"),
-            audio_filename=u["audio_filename"],
+            audio_filename=u.get("audio_filename"),
+            image_filename=u.get("image_filename"),
             latitude=u.get("latitude"),
             longitude=u.get("longitude"),
         ))
