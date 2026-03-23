@@ -57,7 +57,8 @@ def _save_session_meta(session_id: str, meta: dict) -> None:
 def create_session(session_id: str, label: Optional[str] = None,
                    target_language: Optional[str] = None,
                    latitude: Optional[float] = None,
-                   longitude: Optional[float] = None) -> str:
+                   longitude: Optional[float] = None,
+                   trip_id: Optional[str] = None) -> str:
     _session_dir(session_id)
     now = datetime.now(AWST).isoformat()
     meta = {
@@ -68,10 +69,17 @@ def create_session(session_id: str, label: Optional[str] = None,
         "latitude": latitude,
         "longitude": longitude,
         "context_notes": [],
+        "trip_id": trip_id,
     }
     _save_session_meta(session_id, meta)
     _save_conversation(session_id, {"utterances": [], "languages": []})
     return now
+
+
+def get_session_trip_id(session_id: str) -> Optional[str]:
+    """Get the trip_id associated with a session, if any."""
+    meta = _load_session_meta(session_id)
+    return meta.get("trip_id")
 
 
 def add_context_note(session_id: str, context: str) -> None:

@@ -68,3 +68,35 @@ class NewSessionResponse(BaseModel):
 class SetContextRequest(BaseModel):
     session_id: str
     context: str = Field(..., max_length=2000, description="Brief context note for the interpreter")
+
+
+# --- Trip models ---
+
+class NewTripRequest(BaseModel):
+    name: str = Field(..., max_length=200)
+    languages: list[str] = Field(default_factory=list)
+    activate: bool = Field(True, description="Set as active trip on creation")
+
+
+class TripSummary(BaseModel):
+    trip_id: str
+    name: str
+    created_at: str
+    session_count: int
+    learning_count: int
+    languages: list[str]
+
+
+class TripDetail(BaseModel):
+    trip_id: str
+    name: str
+    created_at: str
+    languages: list[str]
+    session_ids: list[str]
+    learnings: list[dict]
+
+
+class TripResponse(BaseModel):
+    trip_id: str
+    name: str
+    created_at: str

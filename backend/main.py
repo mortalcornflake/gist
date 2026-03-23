@@ -25,14 +25,19 @@ from pydantic import BaseModel
 import analytics
 import interpreter
 import storage
+import trips
 from models import (
     InterpretResponse,
     NewSessionRequest,
     NewSessionResponse,
+    NewTripRequest,
     SessionDetail,
     SessionSummary,
     SetContextRequest,
     TranslationResult,
+    TripDetail,
+    TripResponse,
+    TripSummary,
 )
 
 logger = logging.getLogger(__name__)
@@ -134,11 +139,22 @@ async def create_session(req: NewSessionRequest, request: Request):
         if safe_label:
             session_id = f"{session_id}_{safe_label}"
 
+    # Auto-link to active trip
+    active_trip_id = trips.get_active_trip_id()
+
     created_at = storage.create_session(
         session_id, label=req.label,
         target_language=req.target_language,
-        latitude=req.latitude, longitude=req.longitude
+        latitude=req.latitude, longitude=req.longitude,
+        trip_id=active_trip_id,
     )
+
+    # Register session with trip
+    if active_trip_id:
+        try:
+            trips.link_session(active_trip_id, session_id)
+        except ValueError:
+            logger.warning(f"Active trip {active_trip_id} not found, skipping link")
 
     # Track session creation
     analytics.log_usage(
@@ -246,6 +262,12 @@ async def interpret_audio(
     # Resolve target language from session if not specified
     effective_target = target_language or storage.get_target_language(session_id)
 
+    # Load trip context if session belongs to a trip
+    trip_context_str = None
+    session_trip_id = storage.get_session_trip_id(session_id)
+    if session_trip_id:
+        trip_context_str = trips.get_trip_context_for_prompt(session_trip_id)
+
     # Step 1: Transcribe with Whisper via Groq
     try:
         audio_ct = audio.content_type or "audio/webm"
@@ -260,7 +282,7 @@ async def interpret_audio(
     if not transcript:
         raise HTTPException(status_code=422, detail="Could not transcribe audio — no speech detected")
 
-    # Step 2: Translate with Gemini
+    # Step 2: Translate with Gemini (with trip context)
     try:
         translation = await interpreter.translate(
             transcript=transcript,
@@ -269,6 +291,7 @@ async def interpret_audio(
             conversation_history=history,
             context_notes=context_notes,
             target_language=effective_target,
+            trip_context=trip_context_str,
         )
     except (RuntimeError, asyncio.TimeoutError) as e:
         logger.error(f"Translation failed: {e}")
@@ -293,6 +316,17 @@ async def interpret_audio(
         "longitude": longitude,
     }
     stored_index = storage.add_utterance(session_id, utterance_data)
+
+    # Accumulate cultural notes into trip memory
+    if session_trip_id and translation.get("cultural_notes"):
+        try:
+            trips.extract_and_store_learning(
+                trip_id=session_trip_id,
+                cultural_notes=translation["cultural_notes"],
+                session_id=session_id,
+            )
+        except Exception as e:
+            logger.warning(f"Failed to store trip learning: {e}")
 
     # Track usage
     duration_ms = int((time.monotonic() - t_start) * 1000)
@@ -350,6 +384,74 @@ async def get_analytics(request: Request, days: int = 7):
     if days < 1 or days > 365:
         days = 7
     return analytics.get_summary(days=days)
+
+
+# --- Trips ---
+
+@app.post("/api/trips", response_model=TripResponse)
+async def create_trip(req: NewTripRequest):
+    """Create a new trip. Optionally set as active (default: True)."""
+    import secrets
+    trip_id = f"{datetime.now(AWST).strftime('%Y-%m-%d')}_{secrets.token_hex(3)}"
+    safe_name = "".join(c if c.isalnum() or c in "-_ " else "" for c in req.name[:50])
+    safe_name = safe_name.strip().replace(" ", "-").lower()
+    if safe_name:
+        trip_id = f"{trip_id}_{safe_name}"
+
+    trip = trips.create_trip(
+        trip_id=trip_id,
+        name=req.name,
+        languages=req.languages,
+        activate=req.activate,
+    )
+    return TripResponse(
+        trip_id=trip["trip_id"],
+        name=trip["name"],
+        created_at=trip["created_at"],
+    )
+
+
+@app.get("/api/trips", response_model=list[TripSummary])
+async def list_trips_endpoint():
+    return trips.list_trips()
+
+
+@app.get("/api/trips/active")
+async def get_active_trip():
+    """Get the currently active trip, or null."""
+    trip = trips.get_active_trip()
+    if not trip:
+        return {"trip": None}
+    return {"trip": {
+        "trip_id": trip["trip_id"],
+        "name": trip["name"],
+        "created_at": trip["created_at"],
+        "session_count": len(trip.get("session_ids", [])),
+        "learning_count": len(trip.get("learnings", [])),
+    }}
+
+
+@app.post("/api/trips/{trip_id}/activate")
+async def activate_trip(trip_id: str):
+    try:
+        trips.set_active_trip(trip_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Trip not found")
+    return {"status": "ok", "active_trip": trip_id}
+
+
+@app.post("/api/trips/deactivate")
+async def deactivate_trip():
+    trips.clear_active_trip()
+    return {"status": "ok"}
+
+
+@app.get("/api/trips/{trip_id}", response_model=TripDetail)
+async def get_trip(trip_id: str):
+    trip = trips.get_trip(trip_id)
+    if not trip:
+        raise HTTPException(status_code=404, detail="Trip not found")
+    return TripDetail(**trip)
 
 
 # --- Version ---

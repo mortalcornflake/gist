@@ -58,8 +58,9 @@ def _build_translation_prompt(
     conversation_history: list[dict],
     context_notes: list[dict],
     target_language: Optional[str] = None,
+    trip_context: Optional[str] = None,
 ) -> str:
-    """Build the Gemini prompt with conversation context and interpreter notes."""
+    """Build the Gemini prompt with conversation context, trip memory, and interpreter notes."""
 
     # Build conversation context
     history_text = ""
@@ -79,6 +80,14 @@ def _build_translation_prompt(
         context_lines = [n["text"] for n in context_notes]
         context_text = "\n".join(context_lines)
 
+    # Build trip memory section
+    trip_section = ""
+    if trip_context:
+        trip_section = f"""
+From earlier in this trip, you've learned:
+{trip_context}
+Use these learnings to give better interpretations — reference past prices, cultural patterns, or vocabulary when relevant."""
+
     speaker_label = "English speaker" if speaker == "speaker_a" else "Other language speaker"
     translate_direction = (
         f"from {detected_language} to English"
@@ -90,6 +99,7 @@ def _build_translation_prompt(
 You understand cultural nuance, idiom, context, and intent — not just words.
 
 {f"The English speaker has given you these context notes:{chr(10)}{context_text}" if context_text else ""}
+{trip_section}
 
 {speaker_label} just said: "{transcript}"
 Detected language: {detected_language}
@@ -164,8 +174,9 @@ async def translate(
     conversation_history: list[dict],
     context_notes: list[dict] = None,
     target_language: Optional[str] = None,
+    trip_context: Optional[str] = None,
 ) -> dict:
-    """Translate using Gemini with full conversation context.
+    """Translate using Gemini with full conversation + trip context.
 
     Returns: {"literal_translation": str, "interpreted_translation": str, "cultural_notes": str|None}
     """
@@ -175,7 +186,7 @@ async def translate(
 
     prompt = _build_translation_prompt(
         transcript, detected_language, speaker, conversation_history,
-        context_notes or [], target_language
+        context_notes or [], target_language, trip_context=trip_context,
     )
 
     client = genai.Client(api_key=api_key)
