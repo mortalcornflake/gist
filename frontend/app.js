@@ -161,8 +161,13 @@ function toggleRecording(speaker) {
     }
 }
 
-function startRecording(speaker) {
-    if (isRecording || !mediaRecorder) return;
+async function startRecording(speaker) {
+    if (isRecording) return;
+
+    // Acquire mic on-demand (released in stopRecording)
+    const ready = await initMediaRecorder();
+    if (!ready) return;
+
     isRecording = true;
     currentSpeaker = speaker;
     audioChunks = [];
@@ -184,6 +189,10 @@ async function stopRecording() {
 
     return new Promise((resolve) => {
         mediaRecorder.onstop = async () => {
+            // Release microphone immediately
+            mediaRecorder.stream.getTracks().forEach(t => t.stop());
+            mediaRecorder = null;
+
             const blob = new Blob(audioChunks, { type: audioMimeType });
             audioChunks = [];
             isRecording = false;
@@ -520,8 +529,13 @@ async function initContextRecorder() {
     }
 }
 
-function startContextRecording() {
-    if (isContextRecording || !contextRecorder) return;
+async function startContextRecording() {
+    if (isContextRecording) return;
+
+    // Acquire mic on-demand (released in stopContextRecording)
+    const ready = await initContextRecorder();
+    if (!ready) return;
+
     isContextRecording = true;
     contextChunks = [];
     btnVoiceContext.classList.add('recording');
@@ -532,7 +546,12 @@ async function stopContextRecording() {
     if (!isContextRecording || !contextRecorder) return;
     return new Promise((resolve) => {
         contextRecorder.onstop = async () => {
-            const blob = new Blob(contextChunks, { type: contextRecorder.mimeType });
+            // Release microphone immediately
+            const mimeType = contextRecorder.mimeType;
+            contextRecorder.stream.getTracks().forEach(t => t.stop());
+            contextRecorder = null;
+
+            const blob = new Blob(contextChunks, { type: mimeType });
             contextChunks = [];
             isContextRecording = false;
             btnVoiceContext.classList.remove('recording');
@@ -782,14 +801,10 @@ async function init() {
 
     // Voice context
     btnVoiceContext.addEventListener('click', async () => {
-        if (!contextRecorder) {
-            const ok = await initContextRecorder();
-            if (!ok) { showStatus('Mic unavailable', 'error'); setTimeout(hideStatus, 2000); return; }
-        }
         if (isContextRecording) {
             await stopContextRecording();
         } else {
-            startContextRecording();
+            await startContextRecording();
         }
     });
 
@@ -829,16 +844,7 @@ async function init() {
     // Location (respects settings)
     startLocationWatch();
 
-    // Init mic AFTER button listeners — don't block UI
-    const micReady = await initMediaRecorder();
-    if (!micReady) {
-        btnMicEn.disabled = true;
-        btnMicThem.disabled = true;
-        const enLabel = btnMicEn.querySelector('.mic-label');
-        const vnLabel = btnMicThem.querySelector('.mic-label');
-        if (enLabel) enLabel.textContent = 'MIC UNAVAILABLE';
-        if (vnLabel) vnLabel.textContent = 'MIC UNAVAILABLE';
-    }
+    // Mic is acquired on-demand in startRecording() — no eager init needed
 
     // Unregister old service worker and clear caches
     if ('serviceWorker' in navigator) {
