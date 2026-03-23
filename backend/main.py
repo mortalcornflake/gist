@@ -199,7 +199,9 @@ async def transcribe_audio_only(
     audio: UploadFile = File(...),
 ):
     """Transcribe audio to text without translation. Used for voice context notes."""
-    if audio.content_type and audio.content_type not in ALLOWED_AUDIO_TYPES:
+    # Strip codec params (e.g. "audio/webm;codecs=opus" → "audio/webm")
+    base_type = audio.content_type.split(";")[0].strip() if audio.content_type else None
+    if base_type and base_type not in ALLOWED_AUDIO_TYPES:
         raise HTTPException(status_code=400, detail=f"Unsupported audio format: {audio.content_type}")
 
     audio_bytes = await audio.read()
@@ -238,8 +240,9 @@ async def interpret_audio(
     if speaker not in ("speaker_a", "speaker_b"):
         raise HTTPException(status_code=400, detail="speaker must be 'speaker_a' or 'speaker_b'")
 
-    # Validate audio content type
-    if audio.content_type and audio.content_type not in ALLOWED_AUDIO_TYPES:
+    # Validate audio content type — strip codec params (e.g. "audio/webm;codecs=opus" → "audio/webm")
+    base_type = audio.content_type.split(";")[0].strip() if audio.content_type else None
+    if base_type and base_type not in ALLOWED_AUDIO_TYPES:
         raise HTTPException(status_code=400, detail=f"Unsupported audio format: {audio.content_type}")
 
     # Validate target_language if provided
