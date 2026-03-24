@@ -101,12 +101,12 @@ html, body {
 /* ========== CONTEXT AREA (top third) ========== */
 
 .context-area {
-    flex: 1;
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
     padding: 10px 12px 6px;
     min-height: 0;
-    max-height: 33vh;
+    max-height: 18vh;
     position: relative;
 }
 

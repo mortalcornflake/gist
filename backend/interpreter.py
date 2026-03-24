@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 GROQ_API_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 WHISPER_MODEL = "whisper-large-v3"
 GEMINI_MODEL = "gemini-2.5-flash"
-GEMINI_TIMEOUT = 30  # seconds
+GEMINI_TIMEOUT = 60  # seconds
 
 VALID_LANGUAGES = {
     "vietnamese", "thai", "lao", "khmer", "burmese", "bahasa",
@@ -117,11 +117,11 @@ Respond with ONLY a JSON object (no markdown, no code blocks):
 
 Guidelines:
 - The literal translation should be a faithful word-for-word rendering
-- The interpreted translation should convey the actual intent and meaning naturally
+- The interpreted translation should convey the actual intent and meaning naturally — match the length and depth of the original
+- If the speaker gave a long, detailed explanation, the translation should be equally long and detailed — do NOT truncate or summarise
 - Use conversation history to resolve ambiguity (e.g. "how much?" in context of what's being discussed)
 - Cultural notes: explain polite hedging, indirect refusals, formality levels, local customs, bargaining conventions
 - For prices/currencies, include the local amount and approximate AUD conversion
-- Keep translations concise — this is real-time conversation
 - If the English speaker provided context notes, use them to improve your interpretation"""
 
 
@@ -147,6 +147,22 @@ def _parse_llm_json(response_text: str) -> dict:
                 return json.loads(match.group())
             except json.JSONDecodeError:
                 pass
+
+        # Try to repair truncated JSON (Gemini sometimes hits token limit mid-response)
+        # Close any open strings, then close the object
+        repaired = text.rstrip()
+        if repaired and not repaired.endswith('}'):
+            # If we're mid-string, close it
+            quote_count = repaired.count('"') - repaired.count('\\"')
+            if quote_count % 2 == 1:
+                repaired += '"'
+            # Close the object
+            repaired += '}'
+            try:
+                return json.loads(repaired)
+            except json.JSONDecodeError:
+                pass
+
         raise RuntimeError(f"Could not parse LLM response as JSON: {text[:200]}")
 
 
@@ -196,7 +212,7 @@ async def translate(
         contents=prompt,
         config=genai.types.GenerateContentConfig(
             temperature=0.3,
-            max_output_tokens=500,
+            max_output_tokens=8192,
         ),
     )
 
